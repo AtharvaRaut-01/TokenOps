@@ -1,0 +1,58 @@
+body {
+  background: #f4f6fb;
+  color: #192238;
+  font: 16px system-ui;
+  margin: 0;
+}
+main {
+  max-width: 480px;
+  margin: 12vh auto;
+  padding: 28px;
+}
+strong {
+  color: #4841c4;
+  font-size: 20px;
+}
+h1 {
+  letter-spacing: -1px;
+  margin: 36px 0 20px;
+}
+section {
+  background: white;
+  border: 1px solid #dee2ec;
+  border-radius: 14px;
+}
+section div {
+  display: flex;
+  justify-content: space-between;
+  padding: 20px;
+}
+section div + div {
+  border-top: 1px solid #edf0f6;
+}
+b {
+  color: #656b79;
+  font-size: 14px;
+}
+b[data-state="Ready"] {
+  color: #087151;
+}
+b[data-state="Unavailable"] {
+  color: #ae3718;
+}
+p {
+  line-height: 1.6;
+}
+button {
+  background: #4841c4;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 9px;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+  margin-top: 20px;
+}
+button:disabled {
+  opacity: 0.65;
+}

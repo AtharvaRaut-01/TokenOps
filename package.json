@@ -1,0 +1,30 @@
+{
+  "name": "tokenops",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "5.9",
+    "typescript-eslint": "^8.76.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev -w server\" \"npm run dev -w client\"",
+    "lint": "eslint client/src server/src",
+    "format": "prettier --write client/src server/src",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w server",
+    "build": "npm run build --workspaces",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  }
+}
