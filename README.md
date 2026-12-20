@@ -2,22 +2,33 @@
 
 Track estimated AI API spend by project and feature, then inspect the requests behind an optimization estimate.
 
-**Phase 0** includes a React setup screen, Express readiness endpoint, MongoDB connection, pricing function and tests. Accounts, ingestion, analytics and recommendations are planned. See the [roadmap](docs/ROADMAP.md) and [Code0 journal](docs/code0-usage.md).
+**Phase 1** adds registration, one-hour JWT sessions, password hashing, rate-limited authentication and private project management. Users can register, sign in, create, list, select and rename their projects. Usage ingestion, dashboards and recommendations are planned. See the [roadmap](docs/ROADMAP.md), [API notes](docs/phase1.md) and [Code0 journal](docs/code0-usage.md).
 
 ## Run locally
 
-Install Node.js 24 with npm and start MongoDB on 127.0.0.1:27017. For another database copy server/.env.example to server/.env and set MONGODB_URI. Never commit credentials.
+Prerequisites: Node.js 24, npm and MongoDB 7.0 (or compatible). Start a development database with Docker Desktop running:
+
+~~~sh
+docker run -d --name tokenops-mongo -p 127.0.0.1:27017:27017 -v tokenops-data:/data/db mongo:7.0
+~~~
+
+If the container already exists, use `docker start tokenops-mongo`. This loopback-only, unauthenticated database is for local development. Do not expose it publicly.
+
+From the repository root:
 
 ~~~sh
 npm ci
+npm run setup:env
 npm run check
 npm run dev
 ~~~
 
-Open http://localhost:5173 and select **Check again** after the database starts. Vite proxies /api to Express on 127.0.0.1:4000. GET /api/v1/health returns 200 when connected and 503 when disconnected. Restart the API after changing environment settings.
+The setup script creates or updates the ignored server/.env file with a cryptographically random JWT secret, preserves valid existing secrets and does not print the secret. The default MongoDB URI is mongodb://127.0.0.1:27017/tokenops. Edit server/.env if using another database. Never commit credentials.
+
+Open http://localhost:5173. Register an account and create a project. Vite proxies /api to Express on 127.0.0.1:4000. GET /api/v1/health returns 200 once the database and indexes are ready, or 503 when unavailable. Restart the API after changing environment settings.
 
 ## Verification
 
-Run npm test for pricing tests. npm run check runs ESLint, strict TypeScript checks, Node's test runner and both builds. The build produces client/dist and server/dist. Use the development commands above for local review.
+MongoDB must be running before running `npm run check`. The command runs ESLint, strict TypeScript checks, pricing unit tests, HTTP/MongoDB integration tests and both builds. Tests create and clean up a uniquely named test database, never the application database. Override the test server with TEST_MONGODB_URI if needed. The CI workflow supplies its own MongoDB service.
 
-The pricing service multiplies each token count by its integer nanodollar rate. At illustrative rates of $2.50 and $10 per million, 8,000 input tokens and 500 output tokens cost 25,000,000 nanodollars ($0.025). The service rejects invalid counts and unsafe totals. No paid provider account is required.
+The pricing service multiplies each token count by its integer nanodollar rate. At illustrative rates of $2.50 and $10 per million, 8,000 input tokens and 500 output tokens cost 25,000,000 nanodollars ($0.025). It rejects invalid counts and unsafe totals. No paid provider account is required.
