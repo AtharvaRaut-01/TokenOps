@@ -39,6 +39,7 @@ export function issueSession(
     user: { id: user._id.toString(), email: user.email },
     accessToken,
     expiresAt: new Date(decoded.exp * 1000).toISOString(),
+    expiresIn: tokenSeconds,
   };
 }
 

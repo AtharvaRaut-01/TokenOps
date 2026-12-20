@@ -23,7 +23,7 @@
     "lint": "eslint client/src server/src",
     "format": "prettier --write client/src server/src",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w server",
+    "test": "npm test --workspaces",
     "build": "npm run build --workspaces",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "setup:env": "node scripts/setup-env.mjs"

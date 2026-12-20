@@ -2,6 +2,7 @@ export type Session = {
   user: { id: string; email: string };
   accessToken: string;
   expiresAt: string;
+  expiresIn: number;
 };
 
 export type Project = {

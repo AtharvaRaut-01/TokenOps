@@ -37,9 +37,44 @@ The code review was independently assessed against the same Phase 1 implementati
 
 Code0's own attempted test runs on the developer's Windows machine stopped before executing tests because Node's `uv_os_get_passwd` call returned `ENOMEM`. That was an environment failure, not a confirmed failing test or evidence of a successful run. Independent test results above were obtained separately.
 
-### Outcome and next action
+### Phase 1.1 changes and post-fix verification
 
-Review completed and both reported defects reproduced. Implementation fixes and post-fix regression results are pending. Add the actual fix commit and observed rerun results here when available. No security guarantee is claimed from a limited review.
+Implemented on 20 December 2026 by Codex, following the developer-confirmed Code0 review above. Code0 was not rerun for this follow-up. The base revision is `54b8de9`; the fixes are currently uncommitted working-tree changes, so no fix commit is claimed.
+
+- `server/src/services/auth.ts` adds `expiresIn: 3600` to both registration and login sessions, keeping `expiresAt` and the existing one-hour JWT. `client/src/api.ts`, `client/src/main.tsx` and the new `client/src/session.ts` use that relative lifetime for a cancellable client timer. Backend verification and the existing HTTP 401 sign-in flow remain authoritative.
+- `server/src/services/projects.ts` rejects Unicode Cc control characters before trimming in the shared create/rename validator. NUL, newline, tab, DEL and C1 are rejected even at the edges. Ordinary Unicode names, space trimming, ownership filters, uniqueness and length rules are preserved.
+- `server/src/auth.test.ts`, `server/src/ownership.test.ts` and `client/src/session.test.ts` add regression coverage for issuer, audience, unsupported signing algorithm, missing expiration, malformed JSON, control characters, rejected-rename preservation, Unicode names, relative TTL and timer cleanup. The original tests remain. Root/client package scripts include the client cases in the standard test command.
+
+Observed in this checkout on Windows, Node 24.19.0, using the already-running local MongoDB at 127.0.0.1:27017:
+
+| Check | Actual result |
+|---|---|
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Client and server passed. |
+| `npm run build` | Vite client and TypeScript server builds passed. |
+| `npm test` | Blocked before any case executed by `tsx` startup: `uv_os_get_passwd` returned `ENOMEM`. Node reported four failed test-file launches across the workspaces; these are environment failures, not assertion results. |
+| Emitted server unit tests | 13 passed, 0 failed: 8 existing pricing + 5 new authentication. |
+| Emitted HTTP/MongoDB integration tests | 24 passed, 0 failed: 16 existing + 8 new. A unique test database was dropped by teardown. |
+| Emitted client timer tests | 2 passed, 0 failed: a wall clock two hours ahead still expires at 3600 elapsed seconds, and cleanup cancels expiration. |
+| Invalid project requests and persistence | All 65 Unicode Cc characters tested at the start, middle and end of a name, on create and rename: 390 HTTP 400 responses. Full user/project MongoDB snapshots remained identical after each request. Rejected duplicate rename also preserved the entire original document, including timestamps; ordinary Unicode creation/renaming passed. Malformed JSON on register, login, create and rename returned 400 without database changes. |
+| Chrome clock-skew smoke | Passed with the production client and real API in a separate disposable database. A temporary page-only Date override set the browser two hours ahead; server and OS clocks were unchanged. Sign-in stayed active, the relative timer scheduled 3,600,000 ms, listing returned 200, and creating a project returned 201. Replacing the next project request's token with an expired test JWT produced a real server 401 and the session-expired sign-in screen. The test database was removed afterward. The full hour was advanced in the automated timer test, not waited out in Chrome. |
+
+The browser automation host was unavailable; Chrome was checked through native UI automation. Docker CLI inspection was denied by sandbox permissions, but the existing MongoDB was reachable and the integration cases ran successfully. No permission escalation, sandbox changes, loader patches or skipped assertions were used to obtain the automated passes. The page-only Date override and expired test token were confined to a temporary browser harness in ignored build output and were not added to the application. The harness was removed after verification.
+
+To reproduce the observed alternative test execution after `npm run build`, run these commands from the repository root (the client compilation emits only into ignored build output):
+
+~~~powershell
+node --test server/dist/auth.test.js server/dist/pricing.test.js
+node --test server/dist/ownership.test.js
+node node_modules/typescript/bin/tsc client/src/session.test.ts --outDir client/dist/session-tests --target ES2022 --module ESNext --moduleResolution Bundler --strict --skipLibCheck --types node
+node --test client/dist/session-tests/session.test.js
+~~~
+
+### Outcome and readiness
+
+Both confirmed defects are fixed. All 39 automated cases passed through the emitted-JavaScript route, and the Chrome clock-skew/401 smoke passed. The standard `npm test` command remains blocked by the Windows `tsx` environment error; it is not recorded as passing, and a green standard `npm run check` is still outstanding. Ready for Phase 1.1 code review with that runner limitation recorded. No security guarantee is claimed from this limited review.
+
+Distributed/account-based rate limiting and optimistic concurrency are explicitly deferred. Renames retain atomic owner-filtered, last-write-wins behavior. Phase 2 has not begun.
 
 ## Planned remaining activities
 

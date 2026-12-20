@@ -4,7 +4,16 @@ import { Project } from "../models/project.js";
 import { HttpError, isDuplicate } from "../middleware/errors.js";
 
 const projectInput = z
-  .object({ name: z.string().trim().min(1).max(60) })
+  .object({
+    name: z
+      .string()
+      // Validate the raw input so trimming cannot hide leading/trailing controls.
+      .refine(
+        (name) => !/\p{Cc}/u.test(name),
+        "Name must not contain control characters.",
+      )
+      .pipe(z.string().trim().min(1).max(60)),
+  })
   .strict();
 
 function projectDto(project: {

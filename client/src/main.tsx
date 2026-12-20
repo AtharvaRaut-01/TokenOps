@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ApiError, errorMessage, type Session, type Project } from "./api";
+import { scheduleSessionExpiration } from "./session";
 import "./style.css";
 
 function SignIn({
@@ -328,11 +329,7 @@ function App() {
   }, []);
   useEffect(() => {
     if (!session) return;
-    const timeout = setTimeout(
-      onExpired,
-      Math.max(0, Date.parse(session.expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timeout);
+    return scheduleSessionExpiration(session, onExpired);
   }, [session, onExpired]);
   async function check() {
     setStatus("Checking");

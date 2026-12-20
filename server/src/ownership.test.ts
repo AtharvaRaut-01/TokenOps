@@ -17,6 +17,7 @@ type Session = {
   user: { id: string; email: string };
   accessToken: string;
   expiresAt: string;
+  expiresIn: number;
 };
 let a: Session, b: Session, projectId: string;
 
@@ -84,8 +85,10 @@ test("register normalizes email, hashes password, and returns one-hour session w
   assert.equal(a.user.email, "a@example.test");
   assert.equal(Object.hasOwn(a.user, "passwordHash"), false);
   assert.equal(typeof a.accessToken, "string");
+  assert.equal(a.expiresIn, 3600);
   const decoded = jwt.verify(a.accessToken, secret) as jwt.JwtPayload;
   assert.equal(decoded.exp! - decoded.iat!, 3600);
+  assert.equal(a.expiresAt, new Date(decoded.exp! * 1000).toISOString());
   const user = await User.findById(a.user.id).select("+passwordHash").orFail();
   assert.notEqual(user.passwordHash, password);
   assert.match(user.passwordHash, /^\$2[aby]\$/);
@@ -129,6 +132,16 @@ test("login with correct credentials and register another user", async () => {
   });
   assert.equal(login.status, 200);
   assert.equal(login.body.data.user.id, a.user.id);
+  assert.equal(login.body.data.expiresIn, 3600);
+  const decoded = jwt.verify(
+    login.body.data.accessToken,
+    secret,
+  ) as jwt.JwtPayload;
+  assert.equal(decoded.exp! - decoded.iat!, login.body.data.expiresIn);
+  assert.equal(
+    login.body.data.expiresAt,
+    new Date(decoded.exp! * 1000).toISOString(),
+  );
   const result = await request("/auth/register", "POST", {
     email: "b@example.test",
     password,
@@ -171,6 +184,29 @@ test("missing, forged and expired tokens receive 401", async () => {
       401,
     );
 });
+
+const validClaims: jwt.SignOptions = {
+  algorithm: "HS256",
+  audience: "tokenops-api",
+  issuer: "tokenops",
+};
+const invalidClaims: [string, jwt.SignOptions][] = [
+  ["wrong issuer", { ...validClaims, issuer: "other", expiresIn: 3600 }],
+  ["wrong audience", { ...validClaims, audience: "other", expiresIn: 3600 }],
+  [
+    "unsupported algorithm",
+    { ...validClaims, algorithm: "HS384", expiresIn: 3600 },
+  ],
+  ["missing expiration", validClaims],
+];
+for (const [label, options] of invalidClaims) {
+  test("project API rejects JWT with " + label, async () => {
+    const token = jwt.sign({}, secret, { ...options, subject: a.user.id });
+    const result = await request("/projects", "GET", undefined, token);
+    assert.equal(result.status, 401);
+    assert.equal(result.body.error.code, "UNAUTHORIZED");
+  });
+}
 
 test("projects start empty and create trims name without exposing ownerId or nameKey", async () => {
   assert.deepEqual(
@@ -279,6 +315,7 @@ test("A can rename and retrieve their project with stable ID", async () => {
 });
 
 test("rename cannot collide with a different owned project", async () => {
+  const original = await Project.findById(projectId).lean().orFail();
   assert.equal(
     (
       await request(
@@ -290,6 +327,7 @@ test("rename cannot collide with a different owned project", async () => {
     ).status,
     409,
   );
+  assert.deepEqual(await Project.findById(projectId).lean().orFail(), original);
 });
 
 test("malformed ID, empty names and mass assignment rejected", async () => {
@@ -309,6 +347,104 @@ test("malformed ID, empty names and mass assignment rejected", async () => {
       400,
     );
   }
+});
+
+async function databaseSnapshot() {
+  return Promise.all([
+    User.find().select("+passwordHash").sort({ _id: 1 }).lean(),
+    Project.find().sort({ _id: 1 }).lean(),
+  ]);
+}
+
+test("malformed JSON receives 400 without changing MongoDB", async () => {
+  const original = await databaseSnapshot();
+  for (const [path, method] of [
+    ["/auth/register", "POST"],
+    ["/auth/login", "POST"],
+    ["/projects", "POST"],
+    ["/projects/" + projectId, "PATCH"],
+  ]) {
+    const response = await fetch(base + path, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + a.accessToken,
+      },
+      body: '{"name":',
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, "INVALID_JSON");
+    assert.deepEqual(await databaseSnapshot(), original);
+  }
+});
+
+// Every Unicode Cc character: C0 (including NUL, newline and tab), DEL and C1.
+const controlNames = Array.from({ length: 65 }, (_, i) =>
+  String.fromCodePoint(i < 32 ? i : i + 95),
+).flatMap((control) => [
+  control + "Project",
+  "Pro" + control + "ject",
+  "Project" + control,
+]);
+
+test("create rejects control characters before trimming without changing MongoDB", async () => {
+  const original = await databaseSnapshot();
+  for (const name of controlNames) {
+    const result = await request("/projects", "POST", { name }, a.accessToken);
+    assert.equal(result.status, 400, JSON.stringify(name));
+    assert.equal(result.body.error.code, "VALIDATION_ERROR");
+    assert.equal(typeof result.body.error.fields.name, "string");
+    assert.deepEqual(await databaseSnapshot(), original);
+  }
+});
+
+test("rejected control-character rename preserves the complete original MongoDB record", async () => {
+  const original = await databaseSnapshot();
+  for (const name of controlNames) {
+    const result = await request(
+      "/projects/" + projectId,
+      "PATCH",
+      { name },
+      a.accessToken,
+    );
+    assert.equal(result.status, 400, JSON.stringify(name));
+    assert.equal(result.body.error.code, "VALIDATION_ERROR");
+    assert.equal(typeof result.body.error.fields.name, "string");
+    assert.deepEqual(await databaseSnapshot(), original);
+  }
+  const fetched = await request(
+    "/projects/" + projectId,
+    "GET",
+    undefined,
+    a.accessToken,
+  );
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.body.data.name, "CompanyOS RAG");
+});
+
+test("create and rename preserve ordinary Unicode names while trimming spaces", async () => {
+  const name =
+    "\u00c9quipe \u6771\u4eac \u0939\u093f\u0928\u094d\u0926\u0940 \ud83d\ude80 e\u0301";
+  const created = await request(
+    "/projects",
+    "POST",
+    { name: "  " + name + "  " },
+    a.accessToken,
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.name, name);
+  const renamedName = name + " 2";
+  const renamed = await request(
+    "/projects/" + created.body.data.id,
+    "PATCH",
+    { name: "  " + renamedName + "  " },
+    a.accessToken,
+  );
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.body.data.name, renamedName);
+  const stored = await Project.findById(created.body.data.id).orFail();
+  assert.equal(stored.name, renamedName);
+  assert.equal(stored.nameKey, renamedName.toLowerCase());
 });
 
 test("authentication rate limit rejects excessive attempts", async () => {

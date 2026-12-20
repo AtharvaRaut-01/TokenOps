@@ -19,7 +19,9 @@ All success responses use a data property. Errors use error.code, error.message 
 | GET /api/v1/projects/:id | none | 200 project |
 | PATCH /api/v1/projects/:id | name | 200 renamed project |
 
-A session returns user (id, email), accessToken and expiresAt. Projects return id, name, isDemo, createdAt and updatedAt. Project routes require Authorization: Bearer followed by the access token. Missing, invalid or expired sessions receive 401. A well-formed ID for another user's project receives 404. Duplicate emails or project names receive 409. Invalid payloads receive 400.
+A session returns user (id, email), accessToken, expiresAt and expiresIn (3600 seconds). The browser schedules its session timer from the relative expiresIn value, independently of its wall clock. JWT verification on the server and HTTP 401 handling remain authoritative. Projects return id, name, isDemo, createdAt and updatedAt. Project routes require Authorization: Bearer followed by the access token. Missing, invalid or expired sessions receive 401. A well-formed ID for another user's project receives 404. Duplicate emails or project names receive 409. Invalid payloads receive 400.
+
+Project creation and renaming reject Unicode control characters (category Cc, including NUL, newline, tab, DEL and C1) in the raw name before trimming. Ordinary Unicode text is preserved; trimmed names must still contain 1–60 characters under the existing string-length rule.
 
 ## Limitations
 
@@ -40,3 +42,15 @@ A session returns user (id, email), accessToken and expiresAt. Projects return i
 - GitHub Actions execution and the user's Windows verification remain separate from these local results.
 
 To reproduce the browser check, start the application with MongoDB and follow those actions using two fresh test accounts.
+
+### Phase 1.1 follow-up verification
+
+2026-12-20, Windows with Node 24.19.0 and the existing local MongoDB at 127.0.0.1:27017. The original 24 automated cases are preserved; the suite now contains 39 cases (8 pricing, 5 authentication unit, 24 HTTP/MongoDB integration and 2 client timer).
+
+- ESLint, both strict TypeScript checks and both production builds passed.
+- `npm test` stopped before executing cases: the `tsx` loader encountered `uv_os_get_passwd` / `ENOMEM`. This standard runner did not pass. Sandbox restrictions were unchanged.
+- Running TypeScript-emitted JavaScript directly with Node passed all 39 cases, with 0 failures. Integration tests used a uniquely named database and removed it afterward. The 390 control-character create/rename requests all received 400; full user/project snapshots stayed unchanged after every rejection, including name, nameKey and timestamps. Duplicate rename preservation, malformed JSON and ordinary Unicode also passed.
+- Chrome smoke check passed against the production client and real API in a separate disposable database. A temporary page-only Date override put the browser two hours ahead without changing the server or operating-system clock. Login stayed active, the timer scheduled 3,600,000 ms, project listing returned 200 and creation returned 201. Substituting an expired test JWT on the next project action returned a real 401 and displayed the sign-in/session-expired screen. The database was removed afterward. The one-hour boundary was tested with automated mock timers, without waiting an hour in Chrome.
+- Distributed/account-based rate limiting and optimistic rename concurrency remain deferred. Phase 2 has not begun. The fixes are ready for review; a successful standard `npm run check` remains an environment-dependent verification gate.
+
+Exact emitted-JavaScript test commands and runner limitations are recorded in [Activity 1](code0-usage.md#phase-11-changes-and-post-fix-verification).
