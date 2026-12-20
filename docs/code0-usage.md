@@ -82,12 +82,41 @@ Subsequent Codex maintenance replaced the standard test scripts with TypeScript 
 
 Observed Windows Node 24.19.0 result: `npm run check` exited 0. All 39 cases passed (2 client, 37 server), followed by both production builds; lint and TypeScript checks also passed. MongoDB integration tests used their isolated database and teardown. The historical blocked `tsx` attempts above remain accurate for those attempts; the current standard runner no longer uses `tsx`. Linux execution was not observed here; the existing Ubuntu CI command uses the same portable runner. The original `tsx` development command is unchanged. Phase 1.1 and this correction are separate commits, preceding Phase 2.
 
-## Planned remaining activities
+## Phase 2 implementation checkpoint
 
-Phase 2 metering was subsequently implemented and verified using Codex, following the separate Phase 1.1 (`890311e`) and runner (`31d7c93`) commits. This was not a Code0 activity. The standard Windows `npm run check` now passes 69 tests (all original 39 plus 30 metering/catalog/seed cases), lint, both TypeScript checks and both builds. Twelve concurrent identical event requests produced one 201, eleven 200s and one stored charge; two conflicting requests produced one 201 and one 409. The five synthetic seed events total exactly 65,000,000 nanodollars ($0.065); repeated and concurrent seeding did not duplicate charges. Full evidence and limitations are in [Phase 2](phase2.md#verification-and-outcome). No Phase 3 work was performed. The Code0 activities below remain planned, not completed.
+Phase 2 metering was subsequently implemented and verified using Codex, following the separate Phase 1.1 (`890311e`) and runner (`31d7c93`) commits. This was not a Code0 activity. The standard Windows `npm run check` now passes 69 tests (all original 39 plus 30 metering/catalog/seed cases), lint, both TypeScript checks and both builds. Twelve concurrent identical event requests produced one 201, eleven 200s and one stored charge; two conflicting requests produced one 201 and one 409. The five synthetic seed events total exactly 65,000,000 nanodollars ($0.065); repeated and concurrent seeding did not duplicate charges. Full evidence and limitations are in [Phase 2](phase2.md#verification-and-outcome). No Phase 3 work was performed. The metering review was still pending at the time of this implementation checkpoint.
 
-2. Metering. Review the event index, rate snapshots and duplicate-key handling for simultaneous requests with one event ID. Send simultaneous identical requests and count stored rows. Retry with conflicting token counts.
+## Activity 2 — Metering, idempotency and concurrency review
+
+- Date: 20 December 2026
+- Tool: Code0 extension review using Codex as its provider; developer supplied the review transcript.
+- Reviewed revision: `2653446b51c7f4af335a8bd6f3dbc9c0a3ba7415` (Phase 2).
+
+### Prompt summary
+
+Perform a read-only review of the versioned catalog, usage-event persistence, idempotent ingestion, ownership, input validation, atomic voiding, query/index behavior, seed CLI, and integration tests. Identify concrete defects separately from production enhancements, and assess readiness for frontend integration.
+
+### Code0 contribution
+
+Code0 traced the core pricing, retry, owner-filtered record access, date-filtering and concurrent seed/void paths. It reported readiness for frontend integration, with one low-severity issue: a nonempty void request sent as `text/plain` is not parsed by Express's JSON middleware, then reaches the void service as undefined and is treated as an empty body. The report identified this from code tracing, not an executed HTTP reproduction.
+
+Other suggestions were cursor pagination or snapshot consistency for changing datasets, measured filter-index performance, a narrower description of Mongoose/API snapshot immutability, and explicit same-timestamp ID-order tests. Code0 reported lint and no-emit TypeScript checks passing. It did not run the full tests because the review was read-only and the test runner regenerates ignored build output.
+
+### Independent review and decisions
+
+- The published Phase 2 source was inspected independently: `server/src/app.ts` uses `express.json`, `server/src/routes/events.ts` forwards the parsed body to the void service, and `server/src/services/events.ts` converts undefined to an empty object before its strict empty-body validation. This supports Code0's finding. No HTTP reproduction or independent test rerun was performed during this review.
+- Accept the void-body validation fix. Reproduce it against a disposable owned event, reject a nonempty unsupported-media-type request with 400/415, verify the stored void timestamp remains null, and keep empty-body/JSON-object voiding idempotent. Add a regression check before proceeding to UI.
+- Defer cursor pagination and additional indexes until measured need. Offset pagination's concurrent-write limitation is documented. Describe the snapshot guarantee precisely as application/Mongoose-level immutability; no database-level write protection is claimed.
+- The separate Phase 2 implementation report recorded 69 passing tests, including concurrency results, before this review. That is distinct from the Code0 read-only review. Remote CI execution was not observed.
+
+### Outcome
+
+Review completed and the reported validation path independently confirmed from source. The fix, regression test and post-fix verification are pending; record actual results and the fix commit here. No high-severity issue was confirmed in the review, and limited review is not a security guarantee.
+
+## Planned remaining activity
+
 3. Analytics. Review UTC day boundaries and the cutoff for high-input calls. Compare the five reference rows against hand calculations.
+
 
 ## Entry template
 
