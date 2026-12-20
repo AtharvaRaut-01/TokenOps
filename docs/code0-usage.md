@@ -39,7 +39,7 @@ Code0's own attempted test runs on the developer's Windows machine stopped befor
 
 ### Phase 1.1 changes and post-fix verification
 
-Implemented on 20 December 2026 by Codex, following the developer-confirmed Code0 review above. Code0 was not rerun for this follow-up. The base revision is `54b8de9`; the fixes are currently uncommitted working-tree changes, so no fix commit is claimed.
+Implemented on 20 December 2026 by Codex, following the developer-confirmed Code0 review above. Code0 was not rerun for this follow-up. The base revision is `54b8de9`; the fixes were committed separately as `890311e` (`fix: address verified Phase 1.1 session and validation findings`).
 
 - `server/src/services/auth.ts` adds `expiresIn: 3600` to both registration and login sessions, keeping `expiresAt` and the existing one-hour JWT. `client/src/api.ts`, `client/src/main.tsx` and the new `client/src/session.ts` use that relative lifetime for a cancellable client timer. Backend verification and the existing HTTP 401 sign-in flow remain authoritative.
 - `server/src/services/projects.ts` rejects Unicode Cc control characters before trimming in the shared create/rename validator. NUL, newline, tab, DEL and C1 are rejected even at the edges. Ordinary Unicode names, space trimming, ownership filters, uniqueness and length rules are preserved.
@@ -75,6 +75,12 @@ node --test client/dist/session-tests/session.test.js
 Both confirmed defects are fixed. All 39 automated cases passed through the emitted-JavaScript route, and the Chrome clock-skew/401 smoke passed. The standard `npm test` command remains blocked by the Windows `tsx` environment error; it is not recorded as passing, and a green standard `npm run check` is still outstanding. Ready for Phase 1.1 code review with that runner limitation recorded. No security guarantee is claimed from this limited review.
 
 Distributed/account-based rate limiting and optimistic concurrency are explicitly deferred. Renames retain atomic owner-filtered, last-write-wins behavior. Phase 2 has not begun.
+
+### Test runner correction
+
+Subsequent Codex maintenance replaced the standard test scripts with TypeScript compilation followed by Node's built-in JavaScript test runner. This was not a Code0 activity. Per-workspace `tsconfig.test.json` files compile test entry points and dependencies into ignored `.test-build` directories. The shared `scripts/run-tests.mjs` safely clears stale output, discovers emitted tests recursively and propagates compiler/test failures. It uses portable Node APIs without shell globbing, runtime loader patches, assertion changes or sandbox changes.
+
+Observed Windows Node 24.19.0 result: `npm run check` exited 0. All 39 cases passed (2 client, 37 server), followed by both production builds; lint and TypeScript checks also passed. MongoDB integration tests used their isolated database and teardown. The historical blocked `tsx` attempts above remain accurate for those attempts; the current standard runner no longer uses `tsx`. Linux execution was not observed here; the existing Ubuntu CI command uses the same portable runner. The original `tsx` development command is unchanged. Phase 1.1 and this correction are separate commits, preceding Phase 2.
 
 ## Planned remaining activities
 

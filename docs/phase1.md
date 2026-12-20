@@ -54,3 +54,9 @@ To reproduce the browser check, start the application with MongoDB and follow th
 - Distributed/account-based rate limiting and optimistic rename concurrency remain deferred. Phase 2 has not begun. The fixes are ready for review; a successful standard `npm run check` remains an environment-dependent verification gate.
 
 Exact emitted-JavaScript test commands and runner limitations are recorded in [Activity 1](code0-usage.md#phase-11-changes-and-post-fix-verification).
+
+### Test runner correction
+
+The standard test command now compiles each workspace's tests and their dependencies using `tsconfig.test.json`, then executes the discovered emitted `.test.js` files with Node's built-in test runner. `scripts/run-tests.mjs` uses Node filesystem/process APIs without shell expansion and clears only the selected workspace's ignored `.test-build` directory before compilation. Compilation errors and test failures propagate to npm. The development server's existing `tsx` command is unchanged.
+
+On Windows Node 24.19.0, `npm run check` now passes: lint, client/server TypeScript checks, all 39 tests (2 client and 37 server), and both builds. All original tests and assertions remain. No sandbox settings were changed. Linux compatibility is supported by the portable runner and the existing Ubuntu CI workflow; a Linux run was not performed during this correction.

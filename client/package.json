@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/*.test.ts",
+    "test": "node ../scripts/run-tests.mjs",
     "build": "vite build"
   },
   "devDependencies": {
