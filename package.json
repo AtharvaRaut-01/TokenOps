@@ -26,6 +26,7 @@
     "test": "npm test --workspaces",
     "build": "npm run build --workspaces",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "setup:env": "node scripts/setup-env.mjs"
+    "setup:env": "node scripts/setup-env.mjs",
+    "seed:demo": "npm run build -w server && node server/dist/seed.js"
   }
 }

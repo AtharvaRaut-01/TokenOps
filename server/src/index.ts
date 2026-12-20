@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createApp } from "./app.js";
 import { User } from "./models/user.js";
 import { Project } from "./models/project.js";
+import { UsageEvent } from "./models/usage-event.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 const uri = z
@@ -21,7 +22,7 @@ const app = createApp(secret, () => initialized);
 async function connect() {
   try {
     await mongoose.connect(uri.data!, { serverSelectionTimeoutMS: 3000 });
-    await Promise.all([User.init(), Project.init()]);
+    await Promise.all([User.init(), Project.init(), UsageEvent.init()]);
     initialized = true;
     console.log("MongoDB connected; account and project indexes initialized");
   } catch {

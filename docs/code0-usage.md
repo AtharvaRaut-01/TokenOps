@@ -84,6 +84,8 @@ Observed Windows Node 24.19.0 result: `npm run check` exited 0. All 39 cases pas
 
 ## Planned remaining activities
 
+Phase 2 metering was subsequently implemented and verified using Codex, following the separate Phase 1.1 (`890311e`) and runner (`31d7c93`) commits. This was not a Code0 activity. The standard Windows `npm run check` now passes 69 tests (all original 39 plus 30 metering/catalog/seed cases), lint, both TypeScript checks and both builds. Twelve concurrent identical event requests produced one 201, eleven 200s and one stored charge; two conflicting requests produced one 201 and one 409. The five synthetic seed events total exactly 65,000,000 nanodollars ($0.065); repeated and concurrent seeding did not duplicate charges. Full evidence and limitations are in [Phase 2](phase2.md#verification-and-outcome). No Phase 3 work was performed. The Code0 activities below remain planned, not completed.
+
 2. Metering. Review the event index, rate snapshots and duplicate-key handling for simultaneous requests with one event ID. Send simultaneous identical requests and count stored rows. Retry with conflicting token counts.
 3. Analytics. Review UTC day boundaries and the cutoff for high-input calls. Compare the five reference rows against hand calculations.
 

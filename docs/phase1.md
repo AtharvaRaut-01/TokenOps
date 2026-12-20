@@ -28,7 +28,7 @@ Project creation and renaming reject Unicode control characters (category Cc, in
 - Browser session state lives in memory. Reload requires sign-in again. Sign-out clears client state. Tokens remain valid until expiration; server-side token revocation, email verification, account deletion and password recovery are out of scope.
 - The in-memory limiter is intended for one application process and resets when that process restarts. A production multi-instance deployment would need shared rate limiting, HTTPS, explicit proxy configuration and proper secret management.
 - The local Vite proxy provides same-origin access. A hosted split-origin deployment is deferred and would require an explicit origin policy.
-- Real usage ingestion, analytics and recommendation evidence begin in later phases. Code0 activities must be performed and recorded by the developer, not inferred from this implementation.
+- Usage ingestion is now implemented in [Phase 2](phase2.md); its UI, analytics and recommendation evidence remain for later phases. Code0 activities must be performed and recorded by the developer, not inferred from this implementation.
 
 ## Verification outcome
 
@@ -60,3 +60,5 @@ Exact emitted-JavaScript test commands and runner limitations are recorded in [A
 The standard test command now compiles each workspace's tests and their dependencies using `tsconfig.test.json`, then executes the discovered emitted `.test.js` files with Node's built-in test runner. `scripts/run-tests.mjs` uses Node filesystem/process APIs without shell expansion and clears only the selected workspace's ignored `.test-build` directory before compilation. Compilation errors and test failures propagate to npm. The development server's existing `tsx` command is unchanged.
 
 On Windows Node 24.19.0, `npm run check` now passes: lint, client/server TypeScript checks, all 39 tests (2 client and 37 server), and both builds. All original tests and assertions remain. No sandbox settings were changed. Linux compatibility is supported by the portable runner and the existing Ubuntu CI workflow; a Linux run was not performed during this correction.
+
+Phase 1.1 was committed as `890311e`, and the runner correction as `31d7c93`, before starting Phase 2. The [Phase 2 verification](phase2.md#verification-and-outcome) adds 30 cases for 69 passing tests, preserving these 39. Earlier verification notes above describe their historical checkpoints.

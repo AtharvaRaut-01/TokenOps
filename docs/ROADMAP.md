@@ -14,6 +14,12 @@ Use the gates below in order. The original product brief is the longer-term scop
 
 Total 8 h 15 min. If behind, prioritize a working data path, ownership and evidence. Keep the feature table if the chart slips. Defer deployment, alternative models, budgets, CSV and provider connections. Never advertise a deferred feature as complete.
 
+## Current checkpoint
+
+Phase 1.1 is committed as `890311e`; its cross-platform compile-then-test runner correction is committed separately as `31d7c93`. Phase 2 metering is implemented with the [API contract, exact fixture, concurrency evidence and verification results](phase2.md). The standard `npm run check` passes 69 tests and all lint/type/build steps on Windows. The original 39 tests remain.
+
+As explicitly requested, event pagination and idempotent voiding were brought forward from optional Phase 5 scope. Distributed rate limiting and optimistic project-rename concurrency remain deferred. No Phase 3 UI or analytics work has begun. No new Code0 activity was performed for this development; the planned metering review remains pending rather than being recorded as completed evidence.
+
 ## Working agreement
 
 - Start with an observable acceptance test. Keep pricing pure, route handlers thin and ownership checks server-side. Validate all public inputs.

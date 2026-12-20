@@ -6,10 +6,18 @@ const projectSchema = new Schema(
     name: { type: String, required: true },
     nameKey: { type: String, required: true },
     isDemo: { type: Boolean, default: false },
+    demoKey: { type: String, immutable: true },
   },
   { timestamps: true, versionKey: false, bufferCommands: false },
 );
 
 projectSchema.index({ ownerId: 1, nameKey: 1 }, { unique: true });
 projectSchema.index({ ownerId: 1, createdAt: -1, _id: -1 });
+projectSchema.index(
+  { ownerId: 1, demoKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { demoKey: { $type: "string" } },
+  },
+);
 export const Project = model("Project", projectSchema);

@@ -4,5 +4,5 @@
     "noEmitOnError": true,
     "outDir": ".test-build"
   },
-  "include": ["src/**/*.test.ts"]
+  "include": ["src/**/*.test.ts", "src/seed.ts"]
 }
